@@ -1,6 +1,7 @@
 name: Automatic Pages Shutdown
 
 on:
+  workflow_dispatch: 
   schedule:
     - cron: '*/5 * 26 12 *'
       timezone: "Europe/Moscow"
