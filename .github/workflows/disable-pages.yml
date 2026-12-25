@@ -1,0 +1,68 @@
+name: Automatic Pages Shutdown
+
+on:
+  schedule:
+    - cron: '*/5 * 26 12 *'
+      timezone: "Europe/Moscow"
+
+permissions:
+  contents: read
+
+jobs:
+  shutdown:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check shutdown date
+        id: check
+        env:
+          TARGET_AT: "2026-12-26T11:40:00"
+        run: |
+          python3 - <<'PY'
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          target = datetime.fromisoformat(
+              os.environ["TARGET_AT"]
+          ).replace(tzinfo=ZoneInfo("Europe/Moscow"))
+
+          now = datetime.now(ZoneInfo("Europe/Moscow"))
+
+          if now >= target:
+              print("time_to_shutdown=true")
+          else:
+              print("time_to_shutdown=false")
+          PY
+
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          target = datetime.fromisoformat(
+              os.environ["TARGET_AT"]
+          ).replace(tzinfo=ZoneInfo("Europe/Moscow"))
+
+          now = datetime.now(ZoneInfo("Europe/Moscow"))
+          print("ready=" + str(now >= target).lower())
+          PY
+
+      - name: Delete GitHub Pages site
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PAGES_TOKEN }}
+        run: |
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -X DELETE \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            "https://api.github.com/repos/kazuyaskolka/rr_count/pages")
+
+          if [ "$STATUS" = "204" ] || [ "$STATUS" = "404" ]; then
+            echo "Pages is unavailable."
+          else
+            echo "GitHub API error: $STATUS"
+            exit 1
+          fi
